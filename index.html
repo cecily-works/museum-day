@@ -59,7 +59,7 @@ li a{color:#a11722;font-weight:700;font-size:18px;text-underline-offset:4px;padd
 .end{padding:4px 26px 28px}
 .sig{font:400 32px/1.1 Caprasimo,Georgia,serif;margin-top:8px}
 .card a:focus-visible{outline-color:#0b2118;outline-offset:0;border-radius:6px}
-.s-invitation .nav{position:static;margin:0;padding-top:30px}
+.s-invitation .nav{position:static;margin:0;padding-top:30px;background:none}
 
 html:not(.js) [data-go]{display:none}
 /* one thing at a time, once the page's own script is running */
@@ -301,9 +301,11 @@ html:not(.js) [data-go]{display:none}
     if (e.key === 'ArrowRight' || (onHeading && e.key === 'Enter')) { if (at < steps.length - 1) next(); }
     else if (e.key === 'ArrowLeft' && at > 0) go(at - 1);
   });
-  // iPhone, iPad and Mac open the calendar file. Everything else gets the Google Calendar page, filled in.
-  const cal = document.querySelector('.cal');
-  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && cal.dataset.file) { cal.href = cal.dataset.file; cal.removeAttribute('target'); }
+  // iPhone, iPad and Mac open the calendar file. Android opens Google Calendar, filled in.
+  // Other computers go by way of Google's sign-in, which passes straight through when signed in. Without it, signed-out people land on an advert.
+  const cal = document.querySelector('.cal'), ua = navigator.userAgent;
+  if (/iPhone|iPad|Macintosh/.test(ua) && cal.dataset.file) { cal.href = cal.dataset.file; cal.removeAttribute('target'); }
+  else if (!/Android|iPhone|iPad|Macintosh/.test(ua)) cal.href = 'https://accounts.google.com/ServiceLogin?service=cl&passive=true&continue=' + encodeURIComponent(cal.href);
 }
 </script>
 </body>
