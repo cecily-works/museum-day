@@ -111,6 +111,35 @@ html:not(.js) [data-go]{display:none}
  .top h2{font-size:52px}
  .s-invitation{padding-bottom:20px}
 }
+/* on a television: everything is sized from the screen, so it always fits with no scrolling; works with the remote */
+.tv{--u:min(1vw,1.7778vh)}
+@supports (height:1dvh){.tv{--u:min(1vw,1.7778dvh)}}
+.tv body{overflow:hidden;font-size:calc(2.7*var(--u));line-height:1.4}
+.tv h1,.tv h2{font-size:calc(5.4*var(--u))}
+.tv .step{height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:calc(2.8*var(--u)) calc(50vw - 45*var(--u))}
+.js.tv .step.on:not(.s-invitation){display:grid;grid-template-columns:minmax(0,40fr) minmax(0,46fr);gap:calc(4*var(--u));align-items:center;padding-block:calc(2.8*var(--u));padding-inline:calc(50vw - 45*var(--u))}
+.tv .art{height:calc(47*var(--u));min-height:0;max-height:none}
+.tv .say{align-items:flex-start;text-align:left;gap:calc(1.9*var(--u));padding:0}
+.tv .nav{position:static;margin-top:calc(1.2*var(--u));max-width:calc(36*var(--u));padding:0;gap:calc(1.1*var(--u));background:none}
+.tv button{font-size:calc(2.6*var(--u));min-height:calc(6.4*var(--u));padding:calc(1*var(--u)) calc(3*var(--u))}
+.tv .step .quiet{align-self:flex-start;font-size:calc(2.1*var(--u));min-height:calc(4*var(--u));padding:calc(.4*var(--u)) calc(1.4*var(--u));margin-left:calc(-1.4*var(--u))}
+.tv button:focus{outline:calc(.5*var(--u)) solid var(--on);outline-offset:calc(.5*var(--u))}
+.tv .step .quiet:focus{outline-offset:0}
+.js.tv .step.s-invitation.on{justify-content:center;gap:calc(1.6*var(--u))}
+.tv .card{width:calc(90*var(--u));max-width:none;margin:0;border-radius:calc(2.6*var(--u));box-shadow:0 calc(1.3*var(--u)) 0 #bcd6c2;display:grid;grid-template-columns:calc(41*var(--u)) minmax(0,1fr);grid-template-rows:auto auto}
+.tv .top{grid-area:1/1;grid-template-columns:minmax(0,1fr) calc(9*var(--u));gap:calc(1*var(--u));padding:calc(2.6*var(--u)) calc(3*var(--u))}
+.tv .top h2{font-size:calc(6.2*var(--u))}
+.tv .top p{font-size:calc(2.5*var(--u));margin-top:calc(1.1*var(--u))}
+.tv .top svg{width:calc(9*var(--u));height:calc(12*var(--u))}
+.tv .date{grid-area:2/1;display:flex;align-items:center;white-space:nowrap;font-size:calc(3.15*var(--u));padding:0 calc(3*var(--u))}
+.tv ul{grid-area:1/2;padding:calc(1.6*var(--u)) calc(3.4*var(--u));display:grid}
+.tv li{font-size:calc(2.8*var(--u));padding:calc(1.7*var(--u)) 0;grid-template-columns:3.3em minmax(0,1fr)}
+.tv li+li{border-top-width:calc(.2*var(--u))}
+.tv .end{grid-area:2/2;padding:calc(.6*var(--u)) calc(3.4*var(--u)) calc(3*var(--u))}
+.tv .sig{font-size:calc(4.2*var(--u));margin-top:calc(.7*var(--u))}
+.tv li a,.tv .cal{display:none}
+.tv .step.s-invitation .nav{margin:calc(1.3*var(--u)) 0 0;padding:0;max-width:none;width:auto}
+.tv .step.s-invitation .quiet{align-self:center;margin:0}
 @media (max-height:600px) and (max-width:819px){h1,h2{font-size:34px}.say{gap:8px}}
 @media (max-width:350px){li{font-size:18px}.top,.date,ul,.end{padding-inline:18px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -261,6 +290,9 @@ html:not(.js) [data-go]{display:none}
   const root = document.documentElement, steps = [...document.querySelectorAll('.step')], names = steps.map(s => s.dataset.name);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let at = -1, busy = false;
+  // A television: says so in its name, has nothing to point with, or the address ends in ?tv
+  const tv = /[?&]tv\b/i.test(location.search) || /\bTV\b|SmartTV|GoogleTV|BRAVIA|\bAFT[A-Z]|CrKey|Web0S/i.test(navigator.userAgent) || matchMedia('(pointer: none) and (min-width: 820px)').matches;
+  root.classList.toggle('tv', tv);
   const fromHash = () => Math.max(0, names.indexOf(location.hash.slice(1)));
 
   function show(i, focus) {
@@ -272,7 +304,9 @@ html:not(.js) [data-go]{display:none}
     root.style.setProperty('--field', field);
     document.querySelector('meta[name=theme-color]').content = field;
     scrollTo(0, 0);
-    if (focus) steps[i].querySelector('h1,h2').focus({ preventScroll: true });
+    // on a television the main button waits for OK; on the last card nothing does
+    const target = (tv && steps[i].querySelector('[data-go=next]')) || steps[i].querySelector('h1,h2');
+    if (focus || tv) target.focus({ preventScroll: true });
   }
   function go(i) {
     i = Math.min(steps.length - 1, Math.max(0, i));
@@ -287,16 +321,29 @@ html:not(.js) [data-go]{display:none}
       setTimeout(() => { if (busy) go(1); }, 1350);
     } else go(at + 1);
   }
+  // the remote: right or OK goes on, left goes back, up and down move between the buttons
+  function remote(e) {
+    const ok = e.key === 'Enter' || e.key === 'Select' || e.key === 'Accept' || e.keyCode === 13 || e.keyCode === 23;
+    const stops = [...steps[at].querySelectorAll('button')], on = stops.indexOf(document.activeElement);
+    if (!ok && !/^Arrow/.test(e.key)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (ok) { if (on >= 0) stops[on].click(); else if (at < steps.length - 1) next(); }
+    else if (e.key === 'ArrowRight') { if (at < steps.length - 1) next(); }
+    else if (e.key === 'ArrowLeft') { if (at > 0 && !busy) go(at - 1); }
+    else if (!busy && (on >= 0 || e.key === 'ArrowDown')) stops[Math.min(stops.length - 1, Math.max(0, on + (e.key === 'ArrowDown' ? 1 : -1)))].focus({ preventScroll: true });
+  }
   root.classList.add('js');
   show(fromHash(), false);
   addEventListener('hashchange', () => show(fromHash(), true));
   addEventListener('click', e => {
     const b = e.target.closest('[data-go]');
     if (b) { b.dataset.go === 'next' ? next() : go(b.dataset.go === 'back' ? at - 1 : 0); }
-    else if (e.target.closest('.gift')) next();
+    else if (e.target.closest('.gift') || (tv && at < steps.length - 1)) next();
   });
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (tv) return remote(e);
     const onHeading = document.activeElement.matches('body,h1,h2');
     if (e.key === 'ArrowRight' || (onHeading && e.key === 'Enter')) { if (at < steps.length - 1) next(); }
     else if (e.key === 'ArrowLeft' && at > 0) go(at - 1);
